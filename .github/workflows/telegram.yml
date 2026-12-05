@@ -1,0 +1,79 @@
+name: JacksonLeeBot Notifications
+
+on:
+  push:
+    branches: ["**"]
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+
+    steps:
+      - name: Send notification to the project topic
+        shell: bash
+        env:
+          BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          CHAT_ID: ${{ vars.TELEGRAM_CHAT_ID }}
+          THREAD_ID: ${{ vars.TELEGRAM_THREAD_ID }}
+
+          EVENT: ${{ github.event_name }}
+          REPO: ${{ github.repository }}
+          BRANCH: ${{ github.ref_name }}
+          COMPARE_URL: ${{ github.event.compare }}
+
+          RELEASE_NAME: ${{ github.event.release.name }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          RELEASE_URL: ${{ github.event.release.html_url }}
+
+        run: |
+          set -euo pipefail
+
+          : "${BOT_TOKEN:?Missing TELEGRAM_BOT_TOKEN repository secret}"
+          : "${CHAT_ID:?Missing TELEGRAM_CHAT_ID repository variable}"
+          : "${THREAD_ID:?Missing TELEGRAM_THREAD_ID repository variable}"
+
+          if [[ "$EVENT" == "push" ]]; then
+            COMMIT_COUNT="$(jq -r '(.commits // []) | length' "$GITHUB_EVENT_PATH")"
+            COMMIT_SUMMARY="$(jq -r '
+              [.commits[]? |
+                "• " + ((.message // "Commit") | split("\n")[0] | .[0:140])
+              ] | .[:8] | join("\n")
+            ' "$GITHUB_EVENT_PATH")"
+
+            if [[ -z "$COMMIT_SUMMARY" ]]; then
+              COMMIT_SUMMARY="• Push received (no commit summary available)"
+            fi
+
+            MESSAGE="$(printf \
+              '📝 NEW COMMITS\n\n📦 %s\n🌿 Branch: %s\n📊 Commits in push: %s\n\n%s' \
+              "$REPO" "$BRANCH" "$COMMIT_COUNT" "$COMMIT_SUMMARY")"
+
+            if [[ -n "$COMPARE_URL" ]]; then
+              MESSAGE+=$'\n\n🔎 Compare: '"$COMPARE_URL"
+            fi
+
+          elif [[ "$EVENT" == "release" ]]; then
+            MESSAGE="$(printf \
+              '🚀 NEW RELEASE\n\n📦 %s\n🏷 %s (%s)\n\n⬇️ %s' \
+              "$REPO" "${RELEASE_NAME:-$RELEASE_TAG}" \
+              "$RELEASE_TAG" "$RELEASE_URL")"
+
+          else
+            MESSAGE="$(printf \
+              '🤖 JacksonLeeBot test\n\n📦 %s\n🌿 Ref: %s\n\nGitHub Actions is connected.' \
+              "$REPO" "$BRANCH")"
+          fi
+
+          curl --fail-with-body --silent --show-error --retry 3 \
+            --request POST \
+            "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
+            --data-urlencode "chat_id=${CHAT_ID}" \
+            --data-urlencode "message_thread_id=${THREAD_ID}" \
+            --data-urlencode "text=${MESSAGE}"
