@@ -93,4 +93,4 @@ Cipher isn't trying to be a giant phone launcher squeezed onto a watch. It's try
 
 ---
 
-Project maintained by Leon Sony
+Project maintained by Leon Sony (Jackson4Rocks)
