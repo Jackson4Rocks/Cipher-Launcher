@@ -19,7 +19,7 @@ jobs:
       - name: Send notification to the project topic
         shell: bash
         env:
-          BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          BOT_TOKEN: ${{ secrets.9044373790:AAHI_HH6x2_kVs_YgUEOIaSIUL6uqG-KUDI }}
           CHAT_ID: ${{ vars.TELEGRAM_CHAT_ID }}
           THREAD_ID: ${{ vars.TELEGRAM_THREAD_ID }}
 
